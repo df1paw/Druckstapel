@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Druckstapel (Hintergrund)
+Comment=Nimmt Aufträge des Druckers „Druckstapel“ entgegen
+Exec=druckstapel gui --minimized
+Icon=druckstapel
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+StartupWMClass=druckstapel

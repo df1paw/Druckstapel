@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Druckstapel
+GenericName=Sammeldrucker
+Comment=Druckaufträge sammeln, Seiten löschen, N-up und Broschüren drucken
+Exec=druckstapel
+Icon=druckstapel
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=druckstapel

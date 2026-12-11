@@ -1,0 +1,6 @@
+# Cross-Kompilierung Linux → Windows mit MinGW-w64
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+ar = "x86_64-w64-mingw32-ar"
+# libgcc/libstdc++ statisch einbinden, damit die .exe keine MinGW-DLLs braucht
+rustflags = ["-C", "target-feature=+crt-static"]

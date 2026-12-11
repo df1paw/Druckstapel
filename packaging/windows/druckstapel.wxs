@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSI-Definition für Druckstapel. Wird unter Linux mit `wixl` (msitools) gebaut:
+    wixl -a x64 -D Version=0.1.0 -D ExePath=target/x86_64-pc-windows-gnu/release/druckstapel.exe \
+         -o Druckstapel-0.1.0-x64.msi packaging/windows/druckstapel.wxs
+  Die UpgradeCode-GUID darf sich nie ändern, sonst funktionieren Updates nicht.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="Druckstapel"
+           Language="1031"
+           Codepage="1252"
+           Version="$(var.Version)"
+           Manufacturer="Andreas Weller"
+           UpgradeCode="3707600d-0b09-4557-9661-c898e4cb8a15">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Languages="1031"
+             SummaryCodepage="1252"
+             Description="Druckstapel – virtueller Sammeldrucker"
+             Comments="Druckaufträge sammeln, Seiten löschen, N-up und Broschüren drucken" />
+
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von Druckstapel ist bereits installiert." />
+    <Media Id="1" Cabinet="druckstapel.cab" EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Druckstapel">
+          <Component Id="MainExe" Guid="aa901682-1075-47ec-a35e-dc1b8e1231a6" Win64="yes">
+            <File Id="DruckstapelExe" Name="druckstapel.exe" Source="$(var.ExePath)" KeyPath="yes" />
+          </Component>
+          <Component Id="Licenses" Guid="40ddcdf6-db3b-46b1-be94-7befb765386f" Win64="yes">
+            <File Id="ReadmeTxt" Name="LIESMICH.txt" Source="$(var.ReadmePath)" KeyPath="yes" />
+            <File Id="LicMit" Name="LICENSE-MIT.txt" Source="LICENSE-MIT" />
+            <File Id="LicApache" Name="LICENSE-APACHE.txt" Source="LICENSE-APACHE" />
+            <File Id="LicThird" Name="THIRD-PARTY-LICENSES.txt" Source="THIRD-PARTY-LICENSES.txt" />
+          </Component>
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="ff6a633d-8d87-4311-abc4-ac86895548df">
+          <Shortcut Id="StartMenuDruckstapel"
+                    Icon="AppIcon.ico"
+                    Name="Druckstapel"
+                    Description="Gesammelte Druckaufträge bearbeiten und drucken"
+                    Target="[INSTALLDIR]druckstapel.exe"
+                    WorkingDirectory="INSTALLDIR" />
+          <RegistryValue Root="HKLM" Key="Software\Druckstapel" Name="startmenu" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+
+      <!-- Autostart: App läuft minimiert im Hintergrund und nimmt Aufträge an -->
+      <Directory Id="StartupFolder">
+        <Component Id="AutostartShortcut" Guid="b91eda1e-8ca1-4722-984e-732d97277524">
+          <Shortcut Id="AutostartDruckstapel"
+                    Icon="AppIcon.ico"
+                    Name="Druckstapel"
+                    Target="[INSTALLDIR]druckstapel.exe"
+                    Arguments="gui --minimized"
+                    WorkingDirectory="INSTALLDIR" />
+          <RegistryValue Root="HKLM" Key="Software\Druckstapel" Name="autostart" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Icon Id="AppIcon.ico" SourceFile="packaging/icons/druckstapel.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://www.andreas-weller.de" />
+
+    <Feature Id="Complete" Title="Druckstapel" Level="1">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="Licenses" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="AutostartShortcut" />
+    </Feature>
+
+    <!-- Virtuellen Drucker „Druckstapel“ anlegen bzw. entfernen (läuft mit Systemrechten) -->
+    <CustomAction Id="InstallPrinter"
+                  FileKey="DruckstapelExe"
+                  ExeCommand="install-printer"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+    <CustomAction Id="UninstallPrinter"
+                  FileKey="DruckstapelExe"
+                  ExeCommand="uninstall-printer"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="UninstallPrinter" Before="RemoveFiles">REMOVE="ALL"</Custom>
+      <Custom Action="InstallPrinter" After="InstallFiles">NOT REMOVE</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

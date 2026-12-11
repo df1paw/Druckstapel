@@ -1,0 +1,59 @@
+#!/bin/sh
+# CUPS-Backend für Druckstapel.
+# Installieren nach /usr/lib/cups/backend/druckstapel mit Modus 0700 (root),
+# damit CUPS es mit Root-Rechten startet und es in das Benutzerverzeichnis schreiben darf.
+#
+# Aufruf durch CUPS: druckstapel JOB-ID BENUTZER TITEL KOPIEN OPTIONEN [DATEI]
+# Die Daten sind dank PPD-Filter bereits PDF.
+
+SPOOL_ROOT=/var/spool/druckstapel
+
+if [ $# -eq 0 ]; then
+    # Geräteerkennung (lpinfo -v)
+    echo 'direct druckstapel:/ "Druckstapel" "Druckstapel – Aufträge sammeln"'
+    exit 0
+fi
+
+if [ $# -lt 5 ] || [ $# -gt 6 ]; then
+    echo "ERROR: Aufruf: $0 job-id user title copies options [file]" >&2
+    exit 1
+fi
+
+JOB="$1"
+# Nur unbedenkliche Zeichen im Benutzernamen zulassen
+USERNAME=$(printf '%s' "$2" | tr -cd 'A-Za-z0-9._-')
+TITLE="$3"
+COPIES="$4"
+INPUT="${6:-}"
+
+[ -n "$USERNAME" ] || USERNAME=unbekannt
+case "$JOB" in *[!0-9]*|'') JOB=0 ;; esac
+case "$COPIES" in *[!0-9]*|'') COPIES=1 ;; esac
+
+DIR="$SPOOL_ROOT/$USERNAME"
+umask 077
+mkdir -p "$SPOOL_ROOT" && chmod 0755 "$SPOOL_ROOT"
+mkdir -p "$DIR" || { echo "ERROR: $DIR nicht anlegbar" >&2; exit 1; }
+# Verzeichnis gehört dem Benutzer, damit die App Aufträge übernehmen/löschen kann
+if id "$USERNAME" >/dev/null 2>&1; then
+    chown "$USERNAME" "$DIR"
+    chmod 0700 "$DIR"
+fi
+
+BASE="$DIR/cups-$(date +%s)-$JOB"
+if [ -n "$INPUT" ]; then
+    cat -- "$INPUT" > "$BASE.part" || exit 1
+else
+    cat > "$BASE.part" || exit 1
+fi
+
+# Titel für JSON escapen (Backslash, Anführungszeichen, Steuerzeichen entfernen)
+ESC_TITLE=$(printf '%s' "$TITLE" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
+printf '{"title":"%s","user":"%s","copies":%s}\n' "$ESC_TITLE" "$USERNAME" "$COPIES" > "$BASE.json"
+
+if id "$USERNAME" >/dev/null 2>&1; then
+    chown "$USERNAME" "$BASE.part" "$BASE.json"
+fi
+mv "$BASE.part" "$BASE.pdf"
+echo "INFO: Auftrag für $USERNAME gesammelt" >&2
+exit 0

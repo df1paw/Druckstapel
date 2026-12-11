@@ -1,0 +1,78 @@
+name: Release
+
+# Baut Linux- und Windows-Pakete (alles unter Linux, Windows per Cross-Kompilierung).
+#   * Tag "v0.1.0" pushen  → Pakete werden gebaut und als GitHub-Release veröffentlicht
+#   * Manuell starten      → Pakete werden nur als Artefakt des Laufs bereitgestellt
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag und Version prüfen
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          ver=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          if [ "v$ver" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zur Version $ver in Cargo.toml"
+            exit 1
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Werkzeuge installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 msitools wixl dpkg-dev
+
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      - name: Pakete bauen
+        run: ./scripts/build-release.sh all
+
+      - name: Prüfsummen
+        working-directory: dist
+        run: sha256sum *.tar.gz *.deb *.msi *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: druckstapel
+          if-no-files-found: error
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.msi
+            dist/*.exe
+            dist/SHA256SUMS.txt
+
+  publish:
+    name: GitHub-Release veröffentlichen
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: druckstapel
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          # Tags wie v0.2.0-rc1 gelten als Vorabversion
+          prerelease: ${{ contains(github.ref_name, '-') }}

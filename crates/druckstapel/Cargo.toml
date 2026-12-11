@@ -17,7 +17,7 @@ directories = "6"
 druckstapel-core = { version = "0.1.0", path = "../druckstapel-core" }
 eframe = "0.38"
 egui-phosphor = "0.15"
-hayro = "0.9"
+hayro = "0.10"
 rfd = "0.15"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"

@@ -649,7 +649,6 @@ mod tests {
         };
         c.add_side(&side, false, &Effects::default()).unwrap();
         let pdf = c.finish().unwrap();
-        std::fs::write("/tmp/ds/marktest.pdf", &pdf).unwrap();
         let doc = SourceDoc::load_mem(&pdf).unwrap();
         let content = doc.doc.get_page_content(doc.pages[0].id);
         let s = String::from_utf8_lossy(&content);
